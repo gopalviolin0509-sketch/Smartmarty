@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartMart</title>
+    <!-- Google Fonts and Icons -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #27ae60;
+            --secondary-color: #2c3e50;
+            --background-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --light-gray: #ecf0f1;
+            --shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            overscroll-behavior-y: contain;
+        }
+        .hidden { display: none !important; }
+
+        /* --- Main App Structure --- */
+        .page {
+            padding: 20px 15px 80px 15px; /* Padding for content + bottom nav */
+            animation: fadeIn 0.4s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Loader --- */
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--card-bg); display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 2000;
+        }
+        .spinner {
+            border: 4px solid var(--light-gray); border-top: 4px solid var(--primary-color);
+            border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        #loader p { margin-top: 15px; font-weight: 500; color: var(--secondary-color); }
+
+        /* --- Authentication Screen --- */
+        #auth-screen {
+            display: flex; justify-content: center; align-items: center; min-height: 100vh;
+            background: linear-gradient(45deg, var(--primary-color), #2c3e50);
+        }
+        .auth-box {
+            width: 90%; max-width: 400px; padding: 25px;
+            background: var(--card-bg); border-radius: 16px; box-shadow: var(--shadow);
+            text-align: center;
+        }
+        .auth-tabs { display: flex; margin-bottom: 20px; border-bottom: 1px solid #eee; }
+        .auth-tabs div { flex: 1; padding: 10px; cursor: pointer; font-weight: 500; }
+        .auth-tabs div.active { color: var(--primary-color); border-bottom: 2px solid var(--primary-color); }
+        .auth-box input {
+            width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem;
+        }
+        .auth-box button {
+            width: 100%; padding: 12px; border: none; border-radius: 8px;
+            background-color: var(--primary-color); color: white; font-size: 1rem; cursor: pointer;
+        }
+        .guest-mode { margin-top: 15px; background-color: var(--light-gray); padding: 10px; border-radius: 8px; cursor: pointer; }
+        #auth-error { color: #e74c3c; margin-top: 10px; min-height: 20px; }
+/* --- Product Grid (Home + Categories same design, 2 per row, compact full image) --- */
+#product-grid,
+#category-product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 16px;
+    justify-content: center;
+}
+
+/* Product card container */
+.product-card {
+    background: var(--card-bg);
+    border-radius: 16px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    max-width: 220px; /* control card width for 2-per-row layout */
+    margin: 0 auto;
+}
+
+.product-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+/* Product image - full visible & compact */
+.product-card img {
+    width: 100%;
+    height: 150px;          /* smaller height */
+    object-fit: contain;    /* full image visible, no crop */
+    background-color: #fff; /* clean background */
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+    padding: 6px;           /* small inner spacing */
+    transition: transform 0.3s ease;
+}
+
+.product-card:hover img {
+    transform: scale(1.03);
+}
+
+/* Product info area */
+.product-card-info {
+    padding: 12px;
+    flex-grow: 1;
+    width: 100%;
+    text-align: left;
+}
+
+.product-card-info h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: var(--text-color);
+}
+
+.product-card-info .price {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--primary-color);
+    margin-bottom: 10px;
+}
+
+/* Buy Now button */
+.product-card-info button {
+    width: 100%;
+    padding: 10px;
+    margin-top: 5px;
+    border: none;
+    border-radius: 10px;
+    background-color: var(--secondary-color);
+    color: #fff;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background 0.25s, transform 0.25s;
+}
+
+.product-card-info button:hover {
+    background-color: #1f2c3b;
+    transform: translateY(-2px);
+}
+
+/* --- Responsive layout --- */
+@media (max-width: 600px) {
+    #product-grid,
+    #category-product-grid {
+        grid-template-columns: repeat(2, 1fr); /* 2 per row for mobile too */
+        gap: 12px;
+    }
+    .product-card {
+        max-width: 100%;
+    }
+}
+       /* --- Categories Screen --- */
+        .category-filters { display: flex; gap: 10px; margin-bottom: 20px; padding-bottom: 5px; overflow-x: auto; }
+        .category-filters .filter-btn {
+            padding: 8px 16px; border: 1px solid #ccc; border-radius: 20px;
+            background: var(--card-bg); cursor: pointer; white-space: nowrap;
+        }
+        .category-filters .filter-btn.active { background: var(--primary-color); color: white; border-color: var(--primary-color); }
+        
+/* --- Your Orders Screen (Professional Modern Badges) --- */
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 18px;
+    border-radius: 14px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-transform: capitalize;
+    letter-spacing: 0.3px;
+    color: #fff;
+    background: #444;
+    border: none;
+    transition: all 0.3s ease;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    cursor: default;
+}
+
+/* Soft appear animation */
+@keyframes popIn {
+    from {
+        transform: scale(0.95);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+.status-badge {
+    animation: popIn 0.35s ease;
+}
+
+/* Hover interactivity (subtle) */
+.status-badge:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.15);
+}
+
+/* --- Individual Status Styles --- */
+
+/* Pending */
+.status-Pending {
+    background: linear-gradient(135deg, #f7b733, #f39c12);
+    box-shadow: 0 4px 12px rgba(243, 156, 18, 0.25);
+}
+
+/* Accepted */
+.status-Accepted {
+    background: linear-gradient(135deg, #3498db, #2980b9);
+    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.25);
+}
+
+/* Shipping */
+.status-Shipping {
+    background: linear-gradient(135deg, #9b59b6, #8e44ad);
+    box-shadow: 0 4px 12px rgba(155, 89, 182, 0.25);
+}
+
+/* Delivered */
+.status-Delivered {
+    background: linear-gradient(135deg, #2ecc71, #27ae60);
+    box-shadow: 0 4px 12px rgba(39, 174, 96, 0.25);
+}
+
+/* Unsuccessful */
+.status-Unsuccessful {
+    background: linear-gradient(135deg, #e74c3c, #c0392b);
+    box-shadow: 0 4px 12px rgba(231, 76, 60, 0.25);
+}
+      /* Modal Overlay Background */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease;
+}
+
+/* Modal Box */
+.modal-content {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 450px;
+  animation: slideUp 0.4s ease;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* Inputs */
+.modal-content input {
+  width: 100%;
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+/* Buttons container */
+.modal-buttons {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 15px;
+}
+
+/* Button Base */
+.modal-buttons button {
+  width: 48%;
+  padding: 10px 0;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+/* ✅ Confirm Order Button */
+#confirm-order {
+  background-color: #2ecc71;
+  color: white;
+  box-shadow: 0 3px 8px rgba(46, 204, 113, 0.4);
+}
+#confirm-order:hover {
+  transform: scale(1.05);
+  background-color: #27ae60;
+}
+#confirm-order:active {
+  transform: scale(0.96);
+  background-color: #239b56;
+}
+
+/* ❌ Cancel Button Animation */
+#cancel-order {
+  background-color: #ffffff;
+  color: #555;
+  border: 2px solid #ccc;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+#cancel-order:hover {
+  border-color: #e74c3c;
+  color: #e74c3c;
+  transform: scale(1.07);
+  box-shadow: 0 3px 10px rgba(231, 76, 60, 0.25);
+}
+#cancel-order:active {
+  transform: scale(0.95);
+  background-color: #f8f8f8;
+}
+
+/* ✨ Animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slideUp {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+        /* Product Detail Popup */
+        #product-detail-popup img { width: 100%; border-radius: 8px; margin-bottom: 15px; }
+
+    /* ✅ Smooth Green Tick Animation (Improved Version) */
+.success-animation {
+  text-align: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.tick-mark {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  display: block;
+  stroke-width: 4;
+  stroke: #2ecc71; /* Bright Green */
+  stroke-miterlimit: 10;
+  box-shadow: inset 0 0 0 #2ecc71;
+  animation: fill 0.6s ease-in-out 0.6s forwards, scale 0.4s ease-in-out 1s both;
+  margin: 0 auto;
+}
+
+.tick-mark__circle {
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  stroke-width: 4;
+  stroke: #2ecc71;
+  animation: stroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+}
+
+.tick-mark__check {
+  transform-origin: 50% 50%;
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  stroke-width: 4;
+  stroke: #fff;
+  animation: stroke 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.8s forwards;
+}
+
+/* Animations */
+@keyframes stroke {
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes scale {
+  0%, 100% {
+    transform: none;
+  }
+  50% {
+    transform: scale3d(1.1, 1.1, 1);
+  }
+}
+
+@keyframes fill {
+  100% {
+    box-shadow: inset 0 0 0 50px #2ecc71;
+  }
+}
+        /* --- Sticky Bottom Navigation --- */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 65px;
+            background-color: var(--card-bg); box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+            display: flex; justify-content: space-around; align-items: center; z-index: 100;
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center; color: #999; cursor: pointer;
+        }
+        .nav-item.active { color: var(--primary-color); }
+        .nav-item .material-icons { font-size: 28px; }
+        .nav-item .nav-label { font-size: 12px; }
+    </style>
+</head>
+<body>
+
+    <div id="loader"><div class="spinner"></div><p>Connecting to SmartMart...</p></div>
+
+    <!-- Authentication Screen -->
+    <div id="auth-screen">
+        <div class="auth-box">
+            <div class="auth-tabs">
+                <div id="login-tab" class="active">Login</div>
+                <div id="signup-tab">Sign Up</div>
+            </div>
+            <div id="login-form">
+                <input type="email" id="login-email" placeholder="Email">
+                <input type="password" id="login-password" placeholder="Password">
+                <button id="login-btn">Login</button>
+            </div>
+            <div id="signup-form" class="hidden">
+                <input type="text" id="signup-name" placeholder="Full Name">
+                <input type="email" id="signup-email" placeholder="Email">
+                <input type="password" id="signup-password" placeholder="Password">
+                <button id="signup-btn">Sign Up</button>
+            </div>
+            <p id="auth-error"></p>
+            <div class="guest-mode" id="guest-btn">Continue as Guest</div>
+        </div>
+    </div>
+
+    <!-- Main App Content (hidden by default) -->
+    <div id="main-app" class="hidden">
+        <main id="app-container">
+            <!-- Home Screen -->
+            <section id="home-screen" class="page">
+                <h3>Products For You</h3>
+                <div id="product-grid"></div>
+            </section>
+            <!-- Categories Screen -->
+            <section id="category-screen" class="page hidden">
+                <h3>Categories</h3>
+                <div class="category-filters">
+                    <button class="filter-btn active" data-category="All">All</button>
+                    <button class="filter-btn" data-category="Food">Food</button>
+                    <button class="filter-btn" data-category="Grocery">Grocery</button>
+                    <button class="filter-btn" data-category="Stationery">Stationery</button>
+                </div>
+                <div id="category-product-grid" class="product-grid"></div>
+            </section>
+            <!-- Your Orders Screen -->
+            <section id="orders-screen" class="page hidden">
+                <h3>Your Orders</h3>
+                <div id="orders-list"></div>
+            </section>
+            <!-- Profile Screen -->
+            <section id="profile-screen" class="page hidden">
+                <h3>Profile</h3>
+                <div class="card">
+                    <p><strong>Email:</strong> <span id="user-email-display"></span></p>
+                    <button id="logout-btn" style="width:100%; padding:10px; border:none; border-radius:8px; margin-top:20px; background: #e74c3c; color:white; cursor:pointer;">Logout</button>
+                </div>
+            </section>
+        </main>
+        
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <div class="nav-item active" data-page="home-screen"><i class="material-icons">home</i><span class="nav-label">Home</span></div>
+            <div class="nav-item" data-page="category-screen"><i class="material-icons">category</i><span class="nav-label">Categories</span></div>
+            <div class="nav-item" data-page="orders-screen"><i class="material-icons">shopping_bag</i><span class="nav-label">Orders</span></div>
+            <div class="nav-item" data-page="profile-screen"><i class="material-icons">person</i><span class="nav-label">Profile</span></div>
+        </nav>
+    </div>
+    
+    <!-- Popups / Modals -->
+    <div id="product-detail-popup" class="modal-overlay hidden"></div>
+    <div id="order-form-popup" class="modal-overlay hidden"></div>
+    <div id="success-popup" class="modal-overlay hidden"></div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script>
+        // --- 1. PASTE YOUR FIREBASE CONFIG HERE ---
+        const firebaseConfig = {
+  apiKey: "AIzaSyBigXJAo1FmpxH4c2gifUCoBJe2hltaoTE",
+  authDomain: "repli-mate.firebaseapp.com",
+  databaseURL: "https://repli-mate-default-rtdb.firebaseio.com",
+  projectId: "repli-mate",
+  storageBucket: "repli-mate.firebasestorage.app",
+  messagingSenderId: "316690019973",
+  appId: "1:316690019973:web:44c4595e329fb0994bdbec"
+};
+        
+        // --- 2. INITIALIZE FIREBASE & GLOBAL VARIABLES ---
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+        let currentUserId = null;
+        let productToOrder = null;
+
+        // --- 3. DOM ELEMENTS ---
+        const loader = document.getElementById('loader');
+        const authScreen = document.getElementById('auth-screen');
+        const mainApp = document.getElementById('main-app');
+        const pages = document.querySelectorAll('.page');
+        const navItems = document.querySelectorAll('.nav-item');
+
+        // --- 4. AUTHENTICATION LOGIC ---
+        auth.onAuthStateChanged(user => {
+            loader.classList.add('hidden');
+            if (user) {
+                currentUserId = user.uid;
+                authScreen.style.display = 'none';
+                mainApp.classList.remove('hidden');
+                initializeApp(user);
+            } else {
+                currentUserId = null;
+                authScreen.style.display = 'flex';
+                mainApp.classList.add('hidden');
+            }
+        });
+        
+        // Auth Tab Switching
+        document.getElementById('login-tab').addEventListener('click', () => switchAuthTab('login'));
+        document.getElementById('signup-tab').addEventListener('click', () => switchAuthTab('signup'));
+        function switchAuthTab(tab) {
+            const loginTab = document.getElementById('login-tab');
+            const signupTab = document.getElementById('signup-tab');
+            const loginForm = document.getElementById('login-form');
+            const signupForm = document.getElementById('signup-form');
+            if (tab === 'login') {
+                loginTab.classList.add('active');
+                signupTab.classList.remove('active');
+                loginForm.classList.remove('hidden');
+                signupForm.classList.add('hidden');
+            } else {
+                loginTab.classList.remove('active');
+                signupTab.classList.add('active');
+                loginForm.classList.add('hidden');
+                signupForm.classList.remove('hidden');
+            }
+        }
+
+        const handleAuthError = err => document.getElementById('auth-error').textContent = err.message;
+
+        document.getElementById('signup-btn').addEventListener('click', () => {
+            const name = document.getElementById('signup-name').value;
+            const email = document.getElementById('signup-email').value;
+            const password = document.getElementById('signup-password').value;
+            auth.createUserWithEmailAndPassword(email, password)
+                .then(cred => db.ref(`users/${cred.user.uid}`).set({ name, email }))
+                .catch(handleAuthError);
+        });
+        document.getElementById('login-btn').addEventListener('click', () => auth.signInWithEmailAndPassword(document.getElementById('login-email').value, document.getElementById('login-password').value).catch(handleAuthError));
+        document.getElementById('guest-btn').addEventListener('click', () => auth.signInAnonymously().catch(handleAuthError));
+        document.getElementById('logout-btn').addEventListener('click', () => auth.signOut());
+        
+        // --- 5. APP INITIALIZATION & NAVIGATION ---
+        function initializeApp(user) {
+            setupNavigation();
+            showPage('home-screen');
+            loadProducts();
+            
+            const userEmailDisplay = document.getElementById('user-email-display');
+            if(user.isAnonymous) {
+                userEmailDisplay.textContent = 'Guest User';
+            } else {
+                userEmailDisplay.textContent = user.email;
+            }
+        }
+
+        function setupNavigation() {
+            navItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    navItems.forEach(nav => nav.classList.remove('active'));
+                    item.classList.add('active');
+                    showPage(item.dataset.page);
+                });
+            });
+        }
+
+        function showPage(pageId) {
+            pages.forEach(page => page.classList.add('hidden'));
+            document.getElementById(pageId).classList.remove('hidden');
+            if (pageId === 'category-screen') loadProducts('All', 'category-product-grid');
+            if (pageId === 'orders-screen') loadUserOrders();
+        }
+
+        // --- 6. PRODUCT & CATEGORY LOGIC ---
+        function createProductCard(productId, product) {
+            const card = document.createElement('div');
+            card.className = 'product-card';
+            card.innerHTML = `
+                <img src="${product.imageURL}" alt="${product.name}">
+                <div class="product-card-info">
+                    <h3>${product.name}</h3>
+                  <p class="price">₹${product.price}</p>
+                  <button>Buy Now</button>
+                </div>
+            `;
+            card.addEventListener('click', () => showProductDetailPopup(productId, product));
+            return card;
+        }
+
+        function loadProducts(category = 'All', gridId = 'product-grid') {
+    const grid = document.getElementById(gridId);
+    grid.innerHTML = 'Loading...';
+    const query =
+        category === 'All'
+            ? db.ref('products')
+            : db.ref('products').orderByChild('category').equalTo(category);
+
+    // 🔹 पहले पुराने listener हटा दो ताकि duplicate callback न चलें
+    query.off();
+
+    // 🔹 अब सिर्फ एक बार डेटा लोड करो (.once)
+    query.once('value').then(snapshot => {
+        grid.innerHTML = '';
+        if (snapshot.exists()) {
+            snapshot.forEach(child => {
+                const product = child.val();
+                grid.appendChild(createProductCard(child.key, product));
+            });
+        } else {
+            grid.innerHTML = '<p>No products found.</p>';
+        }
+    }).catch(error => {
+        grid.innerHTML = '<p>Error loading products: ' + error.message + '</p>';
+    });
+}
+        
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelector('.filter-btn.active').classList.remove('active');
+                btn.classList.add('active');
+                loadProducts(btn.dataset.category, 'category-product-grid');
+            });
+        });
+
+        // --- 7. MODALS (PRODUCT DETAIL, ORDER FORM, SUCCESS) ---
+        function showProductDetailPopup(productId, product) {
+            productToOrder = { id: productId, ...product };
+            const popup = document.getElementById('product-detail-popup');
+            popup.innerHTML = `
+                <div class="modal-content">
+                    <img src="${product.imageURL}" alt="${product.name}">
+                    <h2>${product.name}</h2>
+                    <p>${product.description}</p>
+                    <h3 style="color:var(--primary-color); margin:10px 0;">${product.price}</h3>
+                    <button id="popup-buy-now-btn" style="width:100%; padding:12px; border:none; border-radius:8px; background:var(--primary-color); color:white; cursor:pointer;">Buy Now</button>
+                    <button onclick="closeAllPopups()" style="width:100%; padding:10px; border:none; background:transparent; margin-top:10px; cursor:pointer;">Close</button>
+                </div>`;
+            popup.classList.remove('hidden');
+            document.getElementById('popup-buy-now-btn').addEventListener('click', showOrderFormPopup);
+        }
+        
+        async function showOrderFormPopup() {
+            let userName = '', userAddress = '', userPhone = '';
+            const user = auth.currentUser;
+            if (user && !user.isAnonymous) {
+                const userSnapshot = await db.ref(`users/${user.uid}`).once('value');
+                if (userSnapshot.exists()) {
+                    const userData = userSnapshot.val();
+                    userName = userData.name || '';
+                }
+            }
+            
+            const popup = document.getElementById('order-form-popup');
+            popup.innerHTML = `
+                 <div class="modal-content">
+                    <h3>Confirm Order (Cash on Delivery)</h3>
+                    <form id="order-form">
+                        <input type="text" id="order-name" placeholder="Full Name" value="${userName}" required>
+                        <input type="text" id="order-address" placeholder="Full Delivery Address" value="${userAddress}" required>
+                        <input type="tel" id="order-phone" placeholder="Phone Number" value="${userPhone}" required>
+                        <div class="modal-buttons">
+                            <button type="button" onclick="closeAllPopups()">Cancel</button>
+                            <button type="submit" style="background:var(--primary-color); color:white; border:none; padding:10px 15px; border-radius:8px;">Confirm Order</button>
+                        </div>
+                    </form>
+                </div>`;
+            popup.classList.remove('hidden');
+            document.getElementById('order-form').addEventListener('submit', placeOrder);
+        }
+        
+        function placeOrder(e) {
+            e.preventDefault();
+            const orderData = {
+                productName: productToOrder.name,
+                price: productToOrder.price,
+                address: document.getElementById('order-address').value,
+                phone: document.getElementById('order-phone').value,
+                customerName: document.getElementById('order-name').value,
+                status: "Pending",
+                deliveryBoy: "",
+                eta: "",
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+            db.ref(`orders/${currentUserId}`).push(orderData)
+                .then(() => showSuccessPopup())
+                .catch(err => alert("Order failed: " + err.message));
+        }
+
+        function showSuccessPopup() {
+            closeAllPopups();
+            const popup = document.getElementById('success-popup');
+            popup.innerHTML = `
+                <div class="modal-content">
+                    <div class="success-animation">
+                        <svg class="tick-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+                            <circle class="tick-mark__circle" cx="26" cy="26" r="25" fill="none"/>
+                            <path class="tick-mark__check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+                        </svg>
+                        <h2>Your order is successful!</h2>
+                    </div>
+                </div>`;
+            popup.classList.remove('hidden');
+            setTimeout(() => {
+                closeAllPopups();
+                document.querySelector('.nav-item[data-page="home-screen"]').click();
+            }, 3000);
+        }
+
+        function closeAllPopups() {
+            document.getElementById('product-detail-popup').classList.add('hidden');
+            document.getElementById('order-form-popup').classList.add('hidden');
+            document.getElementById('success-popup').classList.add('hidden');
+        }
+
+        // --- 8. "YOUR ORDERS" SCREEN LOGIC ---
+        function loadUserOrders() {
+            const list = document.getElementById('orders-list');
+            list.innerHTML = 'Loading your orders...';
+            if (!currentUserId) {
+                list.innerHTML = 'Please log in to see your orders.';
+                return;
+            }
+            db.ref(`orders/${currentUserId}`).orderByChild('timestamp').on('value', snapshot => {
+                list.innerHTML = '';
+                if(snapshot.exists()){
+                    let ordersHtml = '';
+                    snapshot.forEach(child => {
+                        const order = child.val();
+                        ordersHtml = `
+                            <div class="order-card">
+                                <h4>${order.productName}</h4>
+                                <p>Price: ${order.price}</p>
+                                <p>Address: ${order.address}</p>
+                                ${order.deliveryBoy ? `<p>Delivery by: ${order.deliveryBoy} (time: ${order.eta || 'N/A'})</p>` : ''}
+                                <span class="order-status status-${order.status}">${order.status}</span>
+                            </div>` + ordersHtml; // Prepend to show newest first
+                    });
+                    list.innerHTML = ordersHtml;
+                } else {
+                    list.innerHTML = '<p>You have not placed any orders yet.</p>';
+                }
+            });
+        }
+    </script>
+</body>
+</html>
